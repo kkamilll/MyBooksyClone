@@ -1,88 +1,66 @@
 # Rezerwo
 
-Aplikacja do rezerwacji wizyt w salonach beauty.
+Aplikacja do rezerwacji wizyt w salonach beauty: wyszukiwarka i terminy dla klientów, kalendarz i cennik dla salonów.
 
-- **Klienci:** wyszukiwarka salonów, rezerwacja terminów z kontrolą dostępności, przekładanie i odwoływanie wizyt, ulubione, opinie. Bez zakładania konta, bo wizyty i ulubione są przypisane do przeglądarki.
-- **Salony:** rejestracja i logowanie, kalendarz wizyt, cennik usług, zespół, profil salonu, statystyki.
+## Funkcje
 
-**Stack:** React 19 · TypeScript · Vite · Tailwind CSS 4 · Express 5 · SQLite (`node:sqlite`)
+- **Klienci:** wyszukiwarka salonów, rezerwacja z kontrolą dostępności, przekładanie i odwoływanie, ulubione, opinie; bez zakładania konta
+- **Salony:** kalendarz wizyt, cennik, zespół, profil, statystyki
 
-## Wymagania
+## Uruchomienie
 
-- Node.js **22.13+** (zalecany 24)
-
-## Uruchomienie lokalne
+Wymaga Node.js 22.13 lub nowszego.
 
 ```bash
 npm install
-npm run dev
+npm run dev    # http://localhost:5173, API na porcie 3001
 ```
 
-- Frontend: http://localhost:5173
-- API: http://localhost:3001/api
-
-Baza SQLite tworzy się automatycznie w `server/data/booksy.db` i przy pierwszym starcie dostaje dane demo.
-
-**Konto demo panelu salonu:** `warsaw-gentlemens-barber@demo.local` / `demo1234` (każdy salon demo ma konto `<slug>@demo.local` z tym samym hasłem).
-
-## Skrypty
+Konto demo salonu: `warsaw-gentlemens-barber@demo.local` / `demo1234`. Każdy salon demo ma konto `<slug>@demo.local` z tym samym hasłem.
 
 | Komenda | Opis |
 | --- | --- |
-| `npm run dev` | Frontend i API z hot-reloadem |
-| `npm run build` | Sprawdzenie typów i build frontendu do `dist/` |
-| `npm start` | Serwer produkcyjny (API + zbudowany frontend na jednym porcie) |
-| `npm run preview` | Build + start, czyli podgląd wersji produkcyjnej |
-| `npm run db:reset` | Usuwa bazę, która przy następnym starcie tworzy się od nowa |
+| `npm run build` i `npm start` | Wersja produkcyjna na jednym porcie |
+| `npm run preview` | Build i start razem |
+| `npm run typecheck` | Kontrola typów |
+| `npm run db:reset` | Usuwa bazę, przy starcie powstaje nowa |
 
 ## Konfiguracja
 
-Skopiuj `.env.example` do `.env` i dostosuj wartości:
+Skopiuj [`.env.example`](.env.example) do `.env`.
 
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
 | `PORT` | `3001` | Port serwera |
-| `DB_PATH` | `server/data/booksy.db` | Ścieżka do pliku bazy |
-| `CORS_ORIGIN` | – | Dozwolone domeny (po przecinku), gdy frontend działa pod inną domeną |
-| `SEED_DEMO_DATA` | `true` | Dane i konta demo. **W produkcji ustaw `false`** |
+| `DB_PATH` | `server/data/booksy.db` | Plik bazy |
+| `CORS_ORIGIN` | brak | Dozwolone domeny, gdy strona działa pod innym adresem |
+| `SEED_DEMO_DATA` | `true` | Dane demo; **w produkcji ustaw `false`** |
 | `TZ` | `Europe/Warsaw` | Strefa czasowa terminów |
 
-## Wdrożenie
+## Hosting
 
-W produkcji jeden proces Node serwuje API i frontend.
-
-**Docker:**
+Potrzebny jest serwer z Node.js lub Dockerem i trwałym dyskiem na bazę.
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build    # port 3001, baza w wolumenie booksy-data
 ```
 
-W `docker-compose.yml` dane demo są wyłączone, więc pierwszy salon zakłada się przez rejestrację w panelu.
-
-Aplikacja działa na porcie `3001`, a baza zostaje w wolumenie `booksy-data`.
-
-**Hosting Node (VPS, Railway, Render, Fly.io):**
-
-```bash
-npm ci && npm run build
-NODE_ENV=production npm start
-```
-
-Ustaw `DB_PATH` na trwały dysk lub wolumen, bo plik bazy musi przetrwać restart i redeploy. Endpoint `/api/health` nadaje się do health checków.
-
-Jeśli frontend ma być hostowany osobno (np. Netlify, Vercel), zbuduj go z `VITE_API_URL=https://twoje-api.pl` i dodaj jego domenę do `CORS_ORIGIN` na serwerze.
+Bez Dockera: `npm ci && npm run build`, potem `NODE_ENV=production npm start`. Stan serwera: `/api/health`. Gdy strona ma stać osobno (np. Netlify), zbuduj ją z `VITE_API_URL=https://twoje-api.pl` i dodaj jej domenę do `CORS_ORIGIN`.
 
 ## Bezpieczeństwo
 
-- Hasła hashowane scryptem, sesje jako losowe tokeny (w bazie przechowywany tylko ich skrót), ważne 30 dni.
-- Panel salonu ma dostęp wyłącznie do własnego salonu.
-- Klient widzi i może odwołać tylko swoje wizyty.
-- Limity prób logowania i zapisu, walidacja danych po stronie serwera.
+Hasła haszowane scryptem, losowe sesje przechowywane jako skróty, limity prób logowania i zapisu, walidacja po stronie serwera. Salon widzi tylko swoje dane, a klient tylko swoje wizyty.
 
-## Struktura
+## Budowa
+
+React 19, TypeScript, Vite, Tailwind CSS 4, Express 5 i wbudowane w Node.js SQLite.
 
 ```
-server/   API Express, konfiguracja, bezpieczeństwo, schemat i seed bazy
-src/      Aplikacja React (komponenty, klient API, typy)
-scripts/  Skrypty pomocnicze
+server/    API, bezpieczeństwo, baza
+src/       interfejs
+scripts/   skrypty pomocnicze
 ```
+
+## Autor
+
+[Kamil](https://github.com/kkamilll)
