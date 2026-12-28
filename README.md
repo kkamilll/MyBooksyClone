@@ -45,7 +45,7 @@ Potrzebny jest serwer z Node.js lub Dockerem i trwałym dyskiem na bazę.
 docker compose up -d --build    # port 3001, baza w wolumenie booksy-data
 ```
 
-Bez Dockera: `npm ci && npm run build`, potem `NODE_ENV=production npm start`. Stan serwera: `/api/health`. Gdy strona ma stać osobno (np. Netlify), zbuduj ją z `VITE_API_URL=https://twoje-api.pl` i dodaj jej domenę do `CORS_ORIGIN`.
+Stan serwera: `/api/health`. Krok po kroku (VPS, Render, strona osobno od API, kopie): [docs/hosting.md](docs/hosting.md).
 
 ## Bezpieczeństwo
 
