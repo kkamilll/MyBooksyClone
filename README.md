@@ -45,7 +45,7 @@ Potrzebny jest serwer z Node.js lub Dockerem i trwałym dyskiem na bazę.
 docker compose up -d --build    # port 3001, baza w wolumenie booksy-data
 ```
 
-Stan serwera: `/api/health`. Krok po kroku (VPS, Render, strona osobno od API, kopie): [docs/hosting.md](docs/hosting.md).
+Stan serwera: `/api/health`. Krok po kroku (VPS, Render, strona osobno od API, kopie): [docs/hosting.md](docs/hosting.md). Plany: [TODO.md](TODO.md).
 
 ## Bezpieczeństwo
 
