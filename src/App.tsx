@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, ownerSession } from './api';
+import { api, ApiError, hasStarted, ownerSession } from './api';
 import { APP_NAME, APP_TAGLINE } from './brand';
 import { BookingModal } from './components/BookingModal';
 import { BusinessAuth } from './components/BusinessAuth';
@@ -62,8 +62,9 @@ export default function App() {
     }
   }
 
+  const lastFetch = useRef(0);
   const fetchSalons = useCallback(async () => {
-    setLoadingSalons(true);
+    const id = ++lastFetch.current; // odpowiedź na starsze zapytanie nie nadpisze nowszej
     try {
       const [filtered, all] = await Promise.all([
         api.getSalons({
@@ -74,11 +75,13 @@ export default function App() {
         }),
         api.getSalons(),
       ]);
+      if (id !== lastFetch.current) return;
       setSalons(filtered);
       setAllSalons(all);
       setLoadError(null);
       api.getCities().then(setCities).catch(() => {});
     } catch (err) {
+      if (id !== lastFetch.current) return;
       setLoadError(
         err instanceof TypeError
           ? 'Brak połączenia z serwerem. Upewnij się, że API działa (npm run dev).'
@@ -98,7 +101,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchSalons();
+    const timer = window.setTimeout(fetchSalons, 200); // bez zapytania przy każdej literze
+    return () => window.clearTimeout(timer);
   }, [fetchSalons]);
 
   useEffect(() => {
@@ -147,12 +151,14 @@ export default function App() {
       showToast(res.is_favorite ? 'Dodano do ulubionych' : 'Usunięto z ulubionych');
     });
 
-  const handleCancelBooking = (bookingId: number) =>
-    safely(async () => {
+  const handleCancelBooking = (bookingId: number) => {
+    if (!window.confirm('Odwołać tę wizytę?')) return;
+    return safely(async () => {
       await api.updateBooking(bookingId, { status: 'cancelled' });
       await fetchBookings();
       showToast('Wizyta została odwołana.');
     });
+  };
 
   const handleRescheduleBooking = (booking: Booking) =>
     safely(async () => {
@@ -160,7 +166,7 @@ export default function App() {
       setBookingModalState({ salon: detail, rescheduleBooking: booking });
     });
 
-  const upcomingCount = bookings.filter((b) => b.status === 'confirmed').length;
+  const upcomingCount = bookings.filter((b) => b.status === 'confirmed' && !hasStarted(b)).length;
   const favoritesCount = allSalons.filter((s) => s.is_favorite).length;
 
   return (
@@ -233,6 +239,7 @@ export default function App() {
             onBook={(service, staffId) =>
               setBookingModalState({ salon: activeSalon, service, staffId })
             }
+            onError={(msg) => showToast(msg, true)}
             onReviewAdded={() =>
               safely(async () => {
                 const updated = await api.getSalon(activeSalon.id);

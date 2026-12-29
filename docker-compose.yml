@@ -4,10 +4,10 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      - booksy-data:/app/data
+      - rezerwo-data:/app/data
     environment:
       - SEED_DEMO_DATA=false
     restart: unless-stopped
 
 volumes:
-  booksy-data:
+  rezerwo-data:

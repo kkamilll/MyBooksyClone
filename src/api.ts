@@ -139,13 +139,12 @@ export const api = {
     });
   },
 
-  getSalons(params?: { q?: string; category?: string; city?: string; sort?: string; favorites?: boolean }) {
+  getSalons(params?: { q?: string; category?: string; city?: string; sort?: string }) {
     const sp = new URLSearchParams();
     if (params?.q) sp.set('q', params.q);
     if (params?.category && params.category !== 'Wszystkie') sp.set('category', params.category);
     if (params?.city && params.city !== 'Wszystkie miasta') sp.set('city', params.city);
     if (params?.sort) sp.set('sort', params.sort);
-    if (params?.favorites) sp.set('favorites', 'true');
     const qs = sp.toString();
     return request<SalonSummary[]>(`/api/salons${qs ? `?${qs}` : ''}`);
   },
@@ -158,24 +157,20 @@ export const api = {
     return request<{ is_favorite: boolean }>(`/api/salons/${salonId}/favorite`, { method: 'POST' });
   },
 
-  getAvailability(salonId: number, date: string, staffId: number | 'any', duration: number) {
+  getAvailability(salonId: number, date: string, staffId: number | 'any', duration: number, ignoreBooking?: number) {
     const sp = new URLSearchParams({
       date,
       staffId: String(staffId),
       duration: String(duration),
     });
+    if (ignoreBooking) sp.set('ignoreBooking', String(ignoreBooking));
     return request<{ date: string; duration_min: number; slots: TimeSlot[] }>(
       `/api/salons/${salonId}/availability?${sp.toString()}`
     );
   },
 
-  getBookings(params?: { salonId?: number; status?: string; date?: string }) {
-    const sp = new URLSearchParams();
-    if (params?.salonId) sp.set('salonId', String(params.salonId));
-    if (params?.status) sp.set('status', params.status);
-    if (params?.date) sp.set('date', params.date);
-    const qs = sp.toString();
-    return request<Booking[]>(`/api/bookings${qs ? `?${qs}` : ''}`);
+  getBookings(salonId?: number) {
+    return request<Booking[]>(`/api/bookings${salonId ? `?salonId=${salonId}` : ''}`);
   },
 
   createBooking(payload: {
@@ -188,6 +183,8 @@ export const api = {
     date: string;
     start_time: string;
     notes?: string;
+    /** Visit added by the salon in its panel, not by a client. */
+    manual?: boolean;
   }) {
     return request<Booking>('/api/bookings', {
       method: 'POST',
@@ -257,9 +254,22 @@ export function formatDatePl(dateStr: string): string {
   return dt.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
 }
 
-export function getTodayIso(): string {
-  const d = new Date();
+function toIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const getTodayIso = () => toIso(new Date());
+
+export function hasStarted(booking: { date: string; start_time: string }): boolean {
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return `${booking.date} ${booking.start_time}` <= `${toIso(now)} ${time}`;
+}
+
+/** Polish plural: plural(2, 'opinia', 'opinie', 'opinii') -> "2 opinie". */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const isFew = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return `${n} ${n === 1 ? one : isFew ? few : many}`;
 }
 
 export function getNextDays(count = 14): { iso: string; dayShort: string; dayNum: number; monthShort: string; isToday: boolean }[] {
@@ -268,9 +278,8 @@ export function getNextDays(count = 14): { iso: string; dayShort: string; dayNum
   for (let i = 0; i < count; i++) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     list.push({
-      iso,
+      iso: toIso(d),
       dayShort: d.toLocaleDateString('pl-PL', { weekday: 'short' }).replace('.', ''),
       dayNum: d.getDate(),
       monthShort: d.toLocaleDateString('pl-PL', { month: 'short' }).replace('.', ''),

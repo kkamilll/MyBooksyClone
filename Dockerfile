@@ -11,7 +11,7 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3001 \
-    DB_PATH=/app/data/booksy.db \
+    DB_PATH=/app/data/rezerwo.db \
     TZ=Europe/Warsaw
 RUN apk add --no-cache tzdata
 COPY package*.json ./

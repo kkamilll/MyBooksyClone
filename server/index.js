@@ -9,7 +9,8 @@ import { hashPassword, newToken, rateLimit, sha256, verifyPassword } from './sec
 const app = express();
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// Adres klienta z X-Forwarded-For tylko od proxy w sieci prywatnej, inaczej dałoby się obejść limity prób.
+app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '100.64.0.0/10']);
 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -87,6 +88,11 @@ function isValidDate(value) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+function hasStarted(booking) {
+  const today = getTodayStr();
+  return booking.date < today || (booking.date === today && timeToMinutes(booking.start_time) <= getNowMinutes());
+}
+
 /** Returns an error message when a visit is in the past or outside opening hours, else null. */
 function validateSlot(salonOpenHours, date, startTime, durationMin) {
   if (!isValidDate(date)) return 'Nieprawidłowy format daty (YYYY-MM-DD).';
@@ -128,12 +134,17 @@ function isHttpUrl(value) {
   }
 }
 
-function slugify(text) {
+/** Lowercase without diacritics, so "lodz" matches "Łódź". SQLite LOWER() handles ASCII only. */
+function fold(text) {
   return String(text)
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ł/g, 'l')
+    .replace(/\p{M}/gu, '')
+    .replace(/ł/g, 'l');
+}
+
+function slugify(text) {
+  return fold(text)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 50);
@@ -241,7 +252,7 @@ app.get('/api/meta', (_req, res) => {
       demo_login = { email, password: DEMO_PASSWORD };
     }
   }
-  res.json({ categories: SALON_CATEGORIES, demo_login });
+  res.json({ demo_login });
 });
 
 app.post('/api/auth/login', authLimiter, (req, res) => {
@@ -357,44 +368,33 @@ app.get('/api/salons', (req, res) => {
   if (favorites === 'true') {
     sql += ' AND f.salon_id IS NOT NULL';
   }
-  if (q && String(q).trim()) {
-    const term = `%${String(q).trim().toLowerCase().slice(0, 100)}%`;
-    sql += ` AND (
-      LOWER(s.name) LIKE ?
-      OR LOWER(s.category) LIKE ?
-      OR LOWER(s.city) LIKE ?
-      OR LOWER(s.district) LIKE ?
-      OR LOWER(s.description) LIKE ?
-      OR EXISTS (
-        SELECT 1 FROM services srv
-        WHERE srv.salon_id = s.id AND srv.archived = 0 AND LOWER(srv.name) LIKE ?
-      )
-    )`;
-    params.push(term, term, term, term, term, term);
-  }
-
+  // Salons without reviews have a default rating of 5.0, so they go last.
   if (sort === 'rating') {
-    sql += ' ORDER BY s.rating DESC, s.review_count DESC';
+    sql += ' ORDER BY s.review_count > 0 DESC, s.rating DESC, s.review_count DESC';
   } else if (sort === 'reviews') {
     sql += ' ORDER BY s.review_count DESC, s.rating DESC';
   } else {
-    sql += ' ORDER BY s.is_promoted DESC, s.rating DESC, s.review_count DESC';
+    sql += ' ORDER BY s.is_promoted DESC, s.review_count > 0 DESC, s.rating DESC, s.review_count DESC';
   }
 
   const salons = db.prepare(sql).all(...params);
   const getServices = db.prepare('SELECT * FROM services WHERE salon_id = ? AND archived = 0 ORDER BY price_pln ASC');
-  const getStaffCount = db.prepare('SELECT COUNT(*) as c FROM staff WHERE salon_id = ? AND archived = 0');
+  const words = fold(q).split(/\s+/).filter(Boolean);
 
   res.json(
-    salons.map((salon) => {
+    salons.flatMap((salon) => {
       const services = getServices.all(salon.id);
+      if (words.length > 0) {
+        const text = fold(
+          [salon.name, salon.category, salon.city, salon.district, salon.description, ...services.map((s) => s.name)].join(' ')
+        );
+        if (!words.every((word) => text.includes(word))) return [];
+      }
       return {
         ...salon,
         is_promoted: Boolean(salon.is_promoted),
         is_favorite: Boolean(salon.is_favorite),
-        staff_count: getStaffCount.get(salon.id).c,
         services_preview: services.slice(0, 3),
-        min_price: services.length > 0 ? services[0].price_pln : 0,
       };
     })
   );
@@ -448,7 +448,7 @@ app.post('/api/salons/:id/favorite', (req, res) => {
 
 app.get('/api/salons/:id/availability', (req, res) => {
   const salonId = Number(req.params.id);
-  const { date, staffId = 'any', duration = '45' } = req.query;
+  const { date, staffId = 'any', duration = '45', ignoreBooking } = req.query;
 
   if (!date || !isValidDate(date)) fail(400, 'Parametr date (YYYY-MM-DD) jest wymagany.');
 
@@ -468,9 +468,13 @@ app.get('/api/salons/:id/availability', (req, res) => {
   const targetStaffIds =
     staffId && staffId !== 'any' ? salonStaffIds.filter((id) => id === Number(staffId)) : salonStaffIds;
 
+  // When rescheduling, the client's own visit does not block the new slot.
   const existingBookings = db
-    .prepare(`SELECT staff_id, start_time, end_time FROM bookings WHERE salon_id = ? AND date = ? AND status != 'cancelled'`)
-    .all(salonId, String(date));
+    .prepare(`
+      SELECT staff_id, start_time, end_time FROM bookings
+      WHERE salon_id = ? AND date = ? AND status != 'cancelled' AND NOT (id = ? AND client_token = ? AND client_token != '')
+    `)
+    .all(salonId, String(date), Number(ignoreBooking) || 0, req.clientToken);
 
   const slots = [];
   for (let t = openMin; t + durationMin <= closeMin; t += 30) {
@@ -526,15 +530,11 @@ const BOOKING_SELECT = `
   SELECT
     b.*,
     s.name AS salon_name,
-    s.city AS salon_city,
     s.address AS salon_address,
     s.image_url AS salon_image,
-    s.category AS salon_category,
     srv.name AS service_name,
     srv.duration_min AS service_duration,
-    st.name AS staff_name,
-    st.avatar_url AS staff_avatar,
-    st.role AS staff_role
+    st.name AS staff_name
   FROM bookings b
   JOIN salons s ON s.id = b.salon_id
   JOIN services srv ON srv.id = b.service_id
@@ -586,6 +586,7 @@ app.post('/api/bookings', writeLimiter, (req, res) => {
     date,
     start_time,
     notes = '',
+    manual = false,
   } = req.body || {};
 
   if (!salon_id || !service_id || !client_name || !client_phone || !date || !start_time) {
@@ -593,8 +594,9 @@ app.post('/api/bookings', writeLimiter, (req, res) => {
   }
 
   const salonId = Number(salon_id);
-  const isOwner = req.user?.salon_id === salonId;
-  if (!isOwner && !req.clientToken) fail(400, 'Brak identyfikatora przeglądarki. Odśwież stronę.');
+  // Only visits added in the salon panel are anonymous; an owner booking as a client keeps the visit in "my visits".
+  const isManual = manual === true && req.user?.salon_id === salonId;
+  if (!isManual && !req.clientToken) fail(400, 'Brak identyfikatora przeglądarki. Odśwież stronę.');
 
   const service = db
     .prepare('SELECT * FROM services WHERE id = ? AND salon_id = ? AND archived = 0')
@@ -659,7 +661,7 @@ app.post('/api/bookings', writeLimiter, (req, res) => {
           minutesToTime(endMin),
           service.price_pln,
           cleanText(notes, 500),
-          isOwner ? '' : req.clientToken
+          isManual ? '' : req.clientToken
         ).lastInsertRowid
     );
   });
@@ -688,12 +690,16 @@ app.patch('/api/bookings/:id', (req, res) => {
   if (status) {
     if (!['confirmed', 'completed', 'cancelled'].includes(status)) fail(400, 'Nieprawidłowy status.');
     if (!isOwner && status !== 'cancelled') fail(403, 'Możesz jedynie odwołać swoją wizytę.');
-    if (!isOwner && existing.status !== 'confirmed') fail(400, 'Tej wizyty nie można już odwołać.');
+    if (!isOwner && (existing.status !== 'confirmed' || hasStarted(existing))) fail(400, 'Tej wizyty nie można już odwołać.');
+    // The slot may have been taken in the meantime.
+    if (existing.status === 'cancelled' && status !== 'cancelled') fail(400, 'Odwołanej wizyty nie można przywrócić. Dodaj nową.');
     newStatus = status;
   }
 
-  if (date && start_time) {
-    if (existing.status !== 'confirmed') fail(400, 'Można przełożyć tylko potwierdzoną wizytę.');
+  if (date || start_time) {
+    if (!date || !start_time) fail(400, 'Podaj datę i godzinę nowego terminu.');
+    if (newStatus !== 'confirmed' || existing.status !== 'confirmed') fail(400, 'Można przełożyć tylko potwierdzoną wizytę.');
+    if (!isOwner && hasStarted(existing)) fail(400, 'Tej wizyty nie można już przełożyć.');
     const service = db.prepare('SELECT duration_min FROM services WHERE id = ?').get(existing.service_id);
     const duration = service ? service.duration_min : 45;
     const salon = db.prepare('SELECT open_hours FROM salons WHERE id = ?').get(existing.salon_id);
@@ -711,7 +717,6 @@ app.patch('/api/bookings/:id', (req, res) => {
     newDate = String(date);
     newStart = String(start_time);
     newEnd = minutesToTime(endMin);
-    newStatus = 'confirmed';
   }
 
   db.prepare('UPDATE bookings SET status = ?, date = ?, start_time = ?, end_time = ? WHERE id = ?').run(

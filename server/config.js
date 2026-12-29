@@ -28,7 +28,7 @@ export const config = {
   isProduction: env.NODE_ENV === 'production',
   host: env.HOST || '0.0.0.0',
   port: Number(env.PORT) || 3001,
-  dbPath: path.resolve(rootDir, env.DB_PATH || 'server/data/booksy.db'),
+  dbPath: path.resolve(rootDir, env.DB_PATH || 'server/data/rezerwo.db'),
   // Comma-separated list of allowed origins. Empty = same-origin only in production, any in development.
   corsOrigins: (env.CORS_ORIGIN || '')
     .split(',')

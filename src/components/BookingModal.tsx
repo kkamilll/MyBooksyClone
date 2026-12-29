@@ -48,7 +48,9 @@ export function BookingModal({
   const [selectedStaffId, setSelectedStaffId] = useState<number | 'any'>(
     rescheduleBooking?.staff_id || initialStaffId
   );
-  const [selectedDate, setSelectedDate] = useState<string>(rescheduleBooking?.date || days[0].iso);
+  const [selectedDate, setSelectedDate] = useState<string>(
+    days.find((d) => d.iso === rescheduleBooking?.date)?.iso || days[0].iso
+  );
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -64,22 +66,34 @@ export function BookingModal({
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
 
   const selectedService = salon.services.find((s) => s.id === selectedServiceId) || salon.services[0];
+  // Usługa przekładanej wizyty mogła zniknąć z cennika, dlatego czas i cena pochodzą z rezerwacji.
+  const durationMin = rescheduleBooking?.service_duration ?? selectedService?.duration_min;
+  const price = rescheduleBooking?.total_price ?? selectedService?.price_pln;
 
   useEffect(() => {
-    if (!selectedService) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!durationMin) return;
     let cancelled = false;
     setLoadingSlots(true);
     setSelectedTime('');
     setError('');
     api
-      .getAvailability(salon.id, selectedDate, selectedStaffId, selectedService.duration_min)
+      .getAvailability(salon.id, selectedDate, selectedStaffId, durationMin, rescheduleBooking?.id)
       .then((res) => {
         if (!cancelled) {
           setSlots(res.slots);
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) {
+          setSlots([]);
+          setError(err.message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingSlots(false);
@@ -87,7 +101,7 @@ export function BookingModal({
     return () => {
       cancelled = true;
     };
-  }, [salon.id, selectedDate, selectedStaffId, selectedService?.id, selectedService?.duration_min]);
+  }, [salon.id, selectedDate, selectedStaffId, durationMin, rescheduleBooking?.id]);
 
   const morningSlots = slots.filter((s) => Number(s.time.split(':')[0]) < 12);
   const afternoonSlots = slots.filter((s) => {
@@ -97,7 +111,7 @@ export function BookingModal({
   const eveningSlots = slots.filter((s) => Number(s.time.split(':')[0]) >= 17);
 
   async function handleConfirm() {
-    if (!selectedService || !selectedTime) return;
+    if (!selectedTime || (!rescheduleBooking && !selectedService)) return;
     setSubmitting(true);
     setError('');
     try {
@@ -164,13 +178,14 @@ export function BookingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-xs">
-      <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Rezerwacja wizyty" className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-2">
             {step === 'details' && (
               <button
                 onClick={() => setStep('slot')}
+                aria-label="Wróć"
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -189,6 +204,7 @@ export function BookingModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Zamknij"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -440,15 +456,15 @@ export function BookingModal({
           {step === 'slot' && (
             <>
               <div className="text-sm">
-                {selectedService && (
+                {durationMin && (
                   <>
-                    <span className="font-extrabold text-slate-900">{selectedService.price_pln} zł</span>
-                    <span className="ml-1.5 text-xs text-slate-500">• {formatDuration(selectedService.duration_min)}</span>
+                    <span className="font-extrabold text-slate-900">{price} zł</span>
+                    <span className="ml-1.5 text-xs text-slate-500">• {formatDuration(durationMin)}</span>
                   </>
                 )}
               </div>
               <button
-                disabled={!selectedTime}
+                disabled={!selectedTime || submitting}
                 onClick={() => (rescheduleBooking ? handleConfirm() : setStep('details'))}
                 className="rounded-xl bg-[#6C47FF] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#5634E0] disabled:cursor-not-allowed disabled:bg-slate-300 cursor-pointer"
               >

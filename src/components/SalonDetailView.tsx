@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Clock, Heart, MapPin, Phone, Search, Sparkles, Star, Users } from 'lucide-react';
-import { api, formatDuration } from '../api';
+import { api, formatDuration, plural } from '../api';
 import type { SalonDetail, Service } from '../types';
 
 interface SalonDetailViewProps {
@@ -9,6 +9,7 @@ interface SalonDetailViewProps {
   onToggleFavorite: (salonId: number) => void;
   onBook: (service?: Service | null, staffId?: number | 'any') => void;
   onReviewAdded: () => void;
+  onError: (message: string) => void;
 }
 
 export function SalonDetailView({
@@ -17,6 +18,7 @@ export function SalonDetailView({
   onToggleFavorite,
   onBook,
   onReviewAdded,
+  onError,
 }: SalonDetailViewProps) {
   const [activeTab, setActiveTab] = useState<'services' | 'staff' | 'reviews'>('services');
   const [serviceSearch, setServiceSearch] = useState('');
@@ -69,6 +71,8 @@ export function SalonDetailView({
       setReviewSuccess(true);
       onReviewAdded();
       setTimeout(() => setReviewSuccess(false), 3000);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Nie udało się dodać opinii.');
     } finally {
       setSubmittingReview(false);
     }
@@ -130,13 +134,14 @@ export function SalonDetailView({
               <div className="rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-md text-center">
                 <div className="flex items-center justify-center gap-1 text-lg font-extrabold">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  {salon.rating.toFixed(1)}
+                  {salon.review_count > 0 ? salon.rating.toFixed(1) : 'Nowy'}
                 </div>
-                <div className="text-[11px] text-white/80">{salon.review_count} opinii</div>
+                <div className="text-[11px] text-white/80">{plural(salon.review_count, 'opinia', 'opinie', 'opinii')}</div>
               </div>
               <button
                 onClick={() => onBook(salon.services[0], 'any')}
-                className="rounded-2xl bg-[#6C47FF] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-slate-950/30 transition-all hover:bg-[#5634E0] cursor-pointer"
+                disabled={salon.services.length === 0}
+                className="disabled:cursor-not-allowed disabled:opacity-60 rounded-2xl bg-[#6C47FF] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-slate-950/30 transition-all hover:bg-[#5634E0] cursor-pointer"
               >
                 Umów wizytę
               </button>
@@ -150,7 +155,7 @@ export function SalonDetailView({
             <Clock className="h-4 w-4 text-[#6C47FF]" />
             <div>
               <div className="text-xs text-slate-400 font-medium">Godziny otwarcia</div>
-              <div className="font-semibold text-slate-800">Pn–Sb: {salon.open_hours}</div>
+              <div className="font-semibold text-slate-800">Codziennie: {salon.open_hours}</div>
             </div>
           </div>
           <div className="flex items-center gap-3 px-6 py-3.5">
@@ -164,7 +169,7 @@ export function SalonDetailView({
             <Users className="h-4 w-4 text-[#6C47FF]" />
             <div>
               <div className="text-xs text-slate-400 font-medium">Zespół</div>
-              <div className="font-semibold text-slate-800">{salon.staff.length} specjalistów</div>
+              <div className="font-semibold text-slate-800">{plural(salon.staff.length, 'osoba', 'osoby', 'osób')}</div>
             </div>
           </div>
         </div>
@@ -206,6 +211,12 @@ export function SalonDetailView({
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-[#6C47FF] focus:bg-white focus:outline-none"
                 />
               </div>
+
+              {groupedServices.length === 0 && (
+                <p className="text-sm text-slate-500">
+                  {salon.services.length === 0 ? 'Salon nie dodał jeszcze usług.' : 'Brak usług pasujących do wyszukiwania.'}
+                </p>
+              )}
 
               {groupedServices.map(([category, list]) => (
                 <div key={category}>
@@ -270,7 +281,8 @@ export function SalonDetailView({
                   {st.bio && <p className="mt-3 text-xs leading-relaxed text-slate-500">{st.bio}</p>}
                   <button
                     onClick={() => onBook(salon.services[0], st.id)}
-                    className="mt-4 w-full rounded-xl border border-[#6C47FF] py-2 text-xs font-bold text-[#6C47FF] transition-colors hover:bg-[#6C47FF] hover:text-white cursor-pointer"
+                    disabled={salon.services.length === 0}
+                    className="disabled:cursor-not-allowed disabled:opacity-60 mt-4 w-full rounded-xl border border-[#6C47FF] py-2 text-xs font-bold text-[#6C47FF] transition-colors hover:bg-[#6C47FF] hover:text-white cursor-pointer"
                   >
                     Umów z: {st.name.split(' ')[0]}
                   </button>
@@ -287,7 +299,7 @@ export function SalonDetailView({
                 <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5">
                   <div className="flex items-center gap-4">
                     <div className="text-center">
-                      <div className="text-4xl font-extrabold text-slate-900">{salon.rating.toFixed(1)}</div>
+                      <div className="text-4xl font-extrabold text-slate-900">{salon.review_count > 0 ? salon.rating.toFixed(1) : 'Nowy'}</div>
                       <div className="mt-1 flex justify-center gap-0.5">
                         {Array.from({ length: 5 }).map((_, i) => (
                           <Star
@@ -300,7 +312,7 @@ export function SalonDetailView({
                           />
                         ))}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">{salon.review_count} opinii</div>
+                      <div className="mt-1 text-xs text-slate-500">{plural(salon.review_count, 'opinia', 'opinie', 'opinii')}</div>
                     </div>
                     <div className="flex-1 space-y-1.5">
                       {ratingBreakdown.map((row) => (
@@ -338,6 +350,7 @@ export function SalonDetailView({
                           type="button"
                           key={star}
                           onClick={() => setReviewRating(star)}
+                          aria-label={`Ocena ${star} z 5`}
                           className="p-0.5 cursor-pointer"
                         >
                           <Star

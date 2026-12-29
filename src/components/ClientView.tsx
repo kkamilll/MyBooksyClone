@@ -12,7 +12,7 @@ import {
   User,
   XCircle,
 } from 'lucide-react';
-import { formatDatePl, formatDuration } from '../api';
+import { formatDatePl, formatDuration, hasStarted, plural } from '../api';
 import type { Booking, SalonSummary, Service } from '../types';
 import type { ClientTab } from './Navbar';
 import { SALON_CATEGORIES } from '../brand';
@@ -65,8 +65,9 @@ export function ClientView({
 
   const visibleSalons = tab === 'favorites' ? salons.filter((s) => s.is_favorite) : salons;
 
-  const upcomingBookings = bookings.filter((b) => b.status === 'confirmed');
-  const historyBookings = bookings.filter((b) => b.status !== 'confirmed');
+  const isUpcoming = (b: Booking) => b.status === 'confirmed' && !hasStarted(b);
+  const upcomingBookings = bookings.filter(isUpcoming);
+  const historyBookings = bookings.filter((b) => !isUpcoming(b)).reverse();
   const shownBookings = bookingFilter === 'upcoming' ? upcomingBookings : historyBookings;
 
   if (tab === 'bookings') {
@@ -130,18 +131,14 @@ export function ClientView({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                            b.status === 'confirmed'
+                            isUpcoming(b)
                               ? 'bg-emerald-50 text-emerald-700'
-                              : b.status === 'completed'
-                              ? 'bg-slate-100 text-slate-600'
-                              : 'bg-rose-50 text-rose-600'
+                              : b.status === 'cancelled'
+                              ? 'bg-rose-50 text-rose-600'
+                              : 'bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {b.status === 'confirmed'
-                            ? 'Potwierdzona'
-                            : b.status === 'completed'
-                            ? 'Zakończona'
-                            : 'Odwołana'}
+                          {isUpcoming(b) ? 'Potwierdzona' : b.status === 'cancelled' ? 'Odwołana' : 'Zakończona'}
                         </span>
                         <span className="text-lg font-extrabold text-slate-900">{b.total_price} zł</span>
                       </div>
@@ -175,7 +172,7 @@ export function ClientView({
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                      {b.status === 'confirmed' ? (
+                      {isUpcoming(b) ? (
                         <>
                           <button
                             onClick={() => onRescheduleBooking(b)}
@@ -303,7 +300,7 @@ export function ClientView({
                 : `Salony: ${selectedCategory}`}
             </h2>
             <p className="text-sm text-slate-500">
-              Znaleziono {visibleSalons.length} {visibleSalons.length === 1 ? 'miejsce' : 'miejsc'}
+              Znaleziono {plural(visibleSalons.length, 'miejsce', 'miejsca', 'miejsc')}
               {selectedCity !== 'Wszystkie miasta' && tab === 'discover' ? ` w: ${selectedCity}` : ''}
             </p>
           </div>
@@ -377,6 +374,7 @@ export function ClientView({
                       e.stopPropagation();
                       onToggleFavorite(salon.id);
                     }}
+                    aria-label={salon.is_favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
                     className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs transition-transform hover:scale-110 cursor-pointer"
                   >
                     <Heart
@@ -387,9 +385,9 @@ export function ClientView({
                   <div className="absolute bottom-3 right-3 rounded-xl bg-slate-950/75 px-2.5 py-1 text-right text-white backdrop-blur-xs">
                     <div className="flex items-center justify-end gap-1 text-sm font-extrabold">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                      {salon.rating.toFixed(1)}
+                      {salon.review_count > 0 ? salon.rating.toFixed(1) : 'Nowy'}
                     </div>
-                    <div className="text-[10px] text-white/75">{salon.review_count} opinii</div>
+                    <div className="text-[10px] text-white/75">{plural(salon.review_count, 'opinia', 'opinie', 'opinii')}</div>
                   </div>
                 </div>
 

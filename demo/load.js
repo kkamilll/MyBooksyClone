@@ -4,14 +4,14 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { alias } from './vite.config.js';
+import { alias, demoDir } from './vite.config.js';
 
 export async function loadDemo() {
-  const outDir = path.join(import.meta.dirname, '../node_modules/.demo-test');
+  const outDir = path.join(demoDir, '../node_modules/.demo-test');
   await build({
-    configFile: false, logLevel: 'error', root: import.meta.dirname, resolve: { alias },
+    configFile: false, logLevel: 'error', root: demoDir, resolve: { alias },
     ssr: { noExternal: true, external: ['sql.js'] },
-    build: { ssr: path.join(import.meta.dirname, 'backend.js'), outDir, emptyOutDir: true, target: 'node22' },
+    build: { ssr: path.join(demoDir, 'backend.js'), outDir, emptyOutDir: true, target: 'node22' },
   });
   const out = fs.readdirSync(outDir).find((f) => /^backend\.m?js$/.test(f));
   const demo = await import(pathToFileURL(path.join(outDir, out)).href);

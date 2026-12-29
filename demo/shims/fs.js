@@ -1,10 +1,5 @@
-// Pliki w pamięci karty (załączniki i zdjęcia w demo).
-const files = new Map();
-
+// Demo nie ma dysku: brak pliku .env i katalogu dist/.
 export default {
   mkdirSync() {},
-  existsSync: (p) => files.has(p),
-  readFileSync: (p) => files.get(p),
-  writeFileSync: (p, data) => { files.set(p, data); },
-  unlinkSync: (p) => { files.delete(p); },
+  existsSync: () => false,
 };

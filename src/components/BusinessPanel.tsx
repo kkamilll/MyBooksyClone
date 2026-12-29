@@ -15,7 +15,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { api, formatDatePl, formatDuration, getNextDays, getTodayIso } from '../api';
+import { api, formatDatePl, formatDuration, getNextDays, getTodayIso, hasStarted, plural } from '../api';
 import { SALON_CATEGORIES } from '../brand';
 import type { Booking, OwnerUser, SalonDetail, SalonProfileInput, SalonStats, Service } from '../types';
 
@@ -64,16 +64,14 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
   const [mbClientPhone, setMbClientPhone] = useState('');
   const [mbError, setMbError] = useState('');
 
-  const days = getNextDays(10);
+  const days = getNextDays(14);
 
   const loadSalonData = useCallback(async () => {
-    if (!selectedSalonId) return;
-    setLoading(true);
     try {
       const [detail, st, bks] = await Promise.all([
         api.getSalon(selectedSalonId),
         api.getSalonStats(selectedSalonId),
-        api.getBookings({ salonId: selectedSalonId }),
+        api.getBookings(selectedSalonId),
       ]);
       setSalon(detail);
       setStats(st);
@@ -116,7 +114,8 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
     }
   }
 
-  function handleStatusChange(bookingId: number, status: 'confirmed' | 'completed' | 'cancelled') {
+  function handleStatusChange(bookingId: number, status: 'completed' | 'cancelled') {
+    if (status === 'cancelled' && !window.confirm('Odwołać tę wizytę?')) return;
     return mutate(
       () => api.updateBooking(bookingId, { status }),
       status === 'completed' ? 'Wizyta oznaczona jako zakończona.' : 'Wizyta odwołana.'
@@ -137,7 +136,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
 
   function openNewServiceForm() {
     setEditingService(null);
-    setSrvCategory('Strzyżenie');
+    setSrvCategory('Usługi');
     setSrvName('');
     setSrvDesc('');
     setSrvDuration(45);
@@ -208,6 +207,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
         date: calendarDate,
         start_time: mbTime,
         notes: 'Dodano ręcznie w panelu salonu',
+        manual: true,
       });
       setMbClientName('');
       setMbClientPhone('');
@@ -221,7 +221,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
   }
 
   const dayBookings = bookings.filter((b) => b.date === calendarDate && b.status !== 'cancelled');
-  const upcomingBookings = bookings.filter((b) => b.status === 'confirmed');
+  const openBookings = bookings.filter((b) => b.status === 'confirmed');
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -313,7 +313,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                     <TrendingUp className="h-4 w-4 text-emerald-500" />
                   </div>
                   <div className="mt-2 text-3xl font-extrabold text-slate-900">{stats.total_revenue} zł</div>
-                  <div className="mt-1 text-xs text-slate-400">Z {stats.total_bookings} zakończonych wizyt</div>
+                  <div className="mt-1 text-xs text-slate-400">Zakończone wizyty: {stats.total_bookings}</div>
                 </div>
 
                 <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
@@ -321,8 +321,8 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                     Średnia ocena
                     <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   </div>
-                  <div className="mt-2 text-3xl font-extrabold text-slate-900">{stats.rating.toFixed(1)}</div>
-                  <div className="mt-1 text-xs text-slate-400">Na podstawie {stats.review_count} opinii</div>
+                  <div className="mt-2 text-3xl font-extrabold text-slate-900">{stats.review_count > 0 ? stats.rating.toFixed(1) : '-'}</div>
+                  <div className="mt-1 text-xs text-slate-400">{plural(stats.review_count, 'opinia', 'opinie', 'opinii')}</div>
                 </div>
               </div>
 
@@ -331,7 +331,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                 <div className="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="text-base font-extrabold text-slate-900">
-                      Nadchodzące wizyty ({upcomingBookings.length})
+                      Wizyty do obsługi ({openBookings.length})
                     </h3>
                     <button
                       onClick={() => setBizTab('calendar')}
@@ -341,18 +341,23 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                     </button>
                   </div>
 
-                  {upcomingBookings.length === 0 ? (
+                  {openBookings.length === 0 ? (
                     <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
-                      Brak nadchodzących wizyt dla tego salonu.
+                      Brak wizyt do obsługi.
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100">
-                      {upcomingBookings.map((b) => (
+                      {openBookings.map((b) => (
                         <div key={b.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5">
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-900">{b.client_name}</span>
                               <span className="text-xs text-slate-400">{b.client_phone}</span>
+                              {hasStarted(b) && (
+                                <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                                  Do zakończenia
+                                </span>
+                              )}
                             </div>
                             <div className="text-xs font-semibold text-[#6C47FF]">{b.service_name}</div>
                             <div className="mt-0.5 text-xs text-slate-500">
@@ -400,7 +405,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                             <span className="text-xs font-extrabold text-[#6C47FF]">{item.revenue} zł</span>
                           </div>
                           <div className="mt-1 text-[11px] text-slate-500">
-                            {item.bookings_count} {item.bookings_count === 1 ? 'rezerwacja' : 'rezerwacji'}
+                            {plural(item.bookings_count, 'rezerwacja', 'rezerwacje', 'rezerwacji')}
                           </div>
                         </div>
                       ))}
@@ -533,7 +538,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                         <div>
                           <div className="text-sm font-bold text-slate-900">{st.name}</div>
                           <div className="text-xs text-slate-500">
-                            {stBookings.length} {stBookings.length === 1 ? 'wizyta' : 'wizyt'}
+                            {plural(stBookings.length, 'wizyta', 'wizyty', 'wizyt')}
                           </div>
                         </div>
                       </div>
@@ -630,8 +635,8 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                     />
                     <input
                       type="number"
-                      min={15}
-                      step={15}
+                      min={5}
+                      step={5}
                       required
                       value={srvDuration}
                       onChange={(e) => setSrvDuration(Number(e.target.value))}
@@ -640,7 +645,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                     />
                     <input
                       type="number"
-                      min={10}
+                      min={0}
                       required
                       value={srvPrice}
                       onChange={(e) => setSrvPrice(Number(e.target.value))}

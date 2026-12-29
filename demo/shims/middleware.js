@@ -1,2 +1,2 @@
-// Pakiety, które w przeglądarce nie mają nic do zrobienia: nagłówki, ciasteczka i limity żądań.
+// CORS nie ma w przeglądarce nic do zrobienia.
 export default () => (_req, _res, next) => next();

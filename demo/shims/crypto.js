@@ -11,13 +11,7 @@ function mix(parts, length) {
 }
 
 export default {
-  randomUUID: () => globalThis.crypto.randomUUID(),
-  randomBytes(n) {
-    const bytes = Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n)));
-    const toString = bytes.toString.bind(bytes);
-    bytes.toString = (enc) => (enc === 'base64url' ? toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : toString(enc));
-    return bytes;
-  },
+  randomBytes: (n) => Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n))),
   scryptSync: (password, salt, length) => mix([password, salt], length),
   createHash() {
     const parts = [];

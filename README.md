@@ -1,17 +1,20 @@
 # Rezerwo
 
-[![Testy](https://github.com/kkamilll/MyBooksyClone/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/MyBooksyClone/actions/workflows/ci.yml)
+[![Testy](https://github.com/kkamilll/myBooksyClone/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/myBooksyClone/actions/workflows/ci.yml)
 
 Aplikacja do rezerwacji wizyt w salonach beauty: wyszukiwarka i terminy dla klientów, kalendarz i cennik dla salonów.
 
-**[Demo na żywo](https://kkamilll.github.io/MyBooksyClone/)** - działa w przeglądarce, na fikcyjnych danych, bez zakładania konta.
+**[Demo na żywo](https://kkamilll.github.io/myBooksyClone/)** - działa w przeglądarce, na fikcyjnych danych, bez zakładania konta.
 
 ![Wyszukiwarka salonów](docs/screenshot.jpg)
 
 ## Funkcje
 
-- **Klienci:** wyszukiwarka salonów, rezerwacja z kontrolą dostępności, przekładanie i odwoływanie, ulubione, opinie; bez zakładania konta
-- **Salony:** kalendarz wizyt, cennik, zespół, profil, statystyki
+- **Wyszukiwarka:** salony według usługi, kategorii i miasta, także bez polskich znaków
+- **Rezerwacje:** wolne terminy na żywo, wybór specjalisty, przekładanie i odwoływanie, bez zakładania konta
+- **Ulubione i opinie:** zapisane salony, oceny i komentarze
+- **Panel salonu:** kalendarz zespołu, wizyty dodawane ręcznie, cennik, pracownicy, profil
+- **Statystyki:** przychód, liczba wizyt, najpopularniejsze usługi
 
 ## Uruchomienie
 
@@ -22,16 +25,22 @@ npm install
 npm run dev    # http://localhost:5173, API na porcie 3001
 ```
 
-Konto demo salonu: `warsaw-gentlemens-barber@demo.local` / `demo1234`. Każdy salon demo ma konto `<slug>@demo.local` z tym samym hasłem.
-
 | Komenda | Opis |
 | --- | --- |
 | `npm run build` i `npm start` | Wersja produkcyjna na jednym porcie |
 | `npm run preview` | Build i start razem |
 | `npm run typecheck` | Kontrola typów |
-| `npm test` | Testy API na serwerze i w wersji demo |
+| `npm test` | Testy API, uprawnień i demo |
 | `npm run build:demo` | Buduje demo do katalogu `dist-demo/` |
 | `npm run db:reset` | Usuwa bazę, przy starcie powstaje nowa |
+
+| Konto demo | E-mail | Hasło |
+| --- | --- | --- |
+| Barber, Warszawa | `warsaw-gentlemens-barber@demo.local` | `demo1234` |
+| Fryzjer, Warszawa | `atelier-fryzur-lumiere@demo.local` | `demo1234` |
+| Paznokcie, Kraków | `nails-and-glow-studio@demo.local` | `demo1234` |
+
+Klient nie potrzebuje konta, a logowanie do panelu jest pod przyciskiem „Dla salonów".
 
 ## Konfiguracja
 
@@ -40,7 +49,7 @@ Skopiuj [`.env.example`](.env.example) do `.env`.
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
 | `PORT` | `3001` | Port serwera |
-| `DB_PATH` | `server/data/booksy.db` | Plik bazy |
+| `DB_PATH` | `server/data/rezerwo.db` | Plik bazy |
 | `CORS_ORIGIN` | brak | Dozwolone domeny, gdy strona działa pod innym adresem |
 | `SEED_DEMO_DATA` | `true` | Dane demo; **w produkcji ustaw `false`** |
 | `TZ` | `Europe/Warsaw` | Strefa czasowa terminów |
@@ -58,7 +67,7 @@ Skopiuj [`.env.example`](.env.example) do `.env`.
 Uruchomienie na serwerze:
 
 ```bash
-docker compose up -d --build    # port 3001, baza w wolumenie booksy-data
+docker compose up -d --build    # port 3001, baza w wolumenie rezerwo-data
 ```
 
 Stan serwera: `/api/health`. Krok po kroku (VPS, Render, strona osobno od API, kopie): [docs/hosting.md](docs/hosting.md). Plany: [TODO.md](TODO.md).

@@ -44,12 +44,10 @@ export interface SalonSummary {
   open_hours: string;
   is_promoted: boolean;
   is_favorite: boolean;
-  staff_count: number;
   services_preview: Service[];
-  min_price: number;
 }
 
-export interface SalonDetail extends Omit<SalonSummary, 'staff_count' | 'services_preview' | 'min_price'> {
+export interface SalonDetail extends Omit<SalonSummary, 'services_preview'> {
   staff: StaffMember[];
   services: Service[];
   reviews: Review[];
@@ -78,15 +76,11 @@ export interface Booking {
   notes: string;
   created_at: string;
   salon_name: string;
-  salon_city?: string;
   salon_address: string;
   salon_image: string;
-  salon_category?: string;
   service_name: string;
   service_duration: number;
   staff_name: string;
-  staff_avatar: string;
-  staff_role?: string;
 }
 
 export interface SalonStats {
@@ -103,7 +97,7 @@ export interface SalonStats {
   }[];
 }
 
-export type Salon = Omit<SalonSummary, 'is_favorite' | 'staff_count' | 'services_preview' | 'min_price'>;
+export type Salon = Omit<SalonSummary, 'is_favorite' | 'services_preview'>;
 
 export interface SalonProfileInput {
   name: string;
@@ -131,6 +125,5 @@ export interface AuthResponse {
 }
 
 export interface AppMeta {
-  categories: string[];
   demo_login: { email: string; password: string } | null;
 }

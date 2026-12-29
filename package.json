@@ -1,12 +1,10 @@
 {
-  "name": "booksy-app",
+  "name": "rezerwo",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c cyan,magenta \"node --watch server/index.js\" \"vite\"",
-    "dev:server": "node --watch server/index.js",
-    "dev:client": "vite",
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.js",
     "preview": "npm run build && node server/index.js",

@@ -81,7 +81,11 @@ for (const [name, start] of [['serwer', realServer], ['demo', demoServer]]) {
       assert.equal((await anna('GET', 'salons')).data.length, 8);
       const barbers = (await anna('GET', `salons?category=Barber&city=${encodeURIComponent('Kraków')}`)).data;
       assert.deepEqual(barbers.map((s) => s.slug), ['krakow-classic-barber']);
-      assert.equal((await anna('GET', 'salons?q=kobido')).data.length, 1);
+      const find = async (q) => (await anna('GET', `salons?q=${encodeURIComponent(q)}`)).data.map((s) => s.slug);
+      assert.deepEqual(await find('kobido'), ['zen-thai-spa-masaz']);
+      for (const q of ['Śródmieście', 'śródmieście', 'srodmiescie']) assert.deepEqual(await find(q), ['atelier-fryzur-lumiere'], q);
+      assert.deepEqual(await find('barber krakow'), ['krakow-classic-barber'], 'kilka słów z różnych pól');
+      assert.deepEqual(await find('%'), []);
       assert.equal((await anna('POST', 'salons/5/favorite')).data.is_favorite, true);
       assert.equal((await anna('GET', 'salons?favorites=true')).data.length, 1);
       assert.equal((await piotr('GET', 'salons?favorites=true')).data.length, 0);
@@ -105,6 +109,44 @@ for (const [name, start] of [['serwer', realServer], ['demo', demoServer]]) {
       assert.ok((await piotr('PATCH', `bookings/${made.data.id}`, { status: 'cancelled' })).status >= 400, 'cudzej wizyty nie można odwołać');
       assert.equal((await anna('PATCH', `bookings/${made.data.id}`, { status: 'cancelled' })).data.status, 'cancelled');
       assert.equal((await piotr('POST', 'bookings', data)).status, 201, 'odwołana wizyta zwalnia termin');
+
+      const { token } = await login('brow-bar-lashes-studio');
+      assert.equal((await anna('PATCH', `bookings/${made.data.id}`, { status: 'confirmed' }, token)).status, 400, 'odwołana wizyta nie wraca na zajęty termin');
+    });
+
+    it('przekładanie wizyty', async () => {
+      const [service] = salon.services;
+      const [staff] = salon.staff;
+      const make = async (who, start_time) => (await who('POST', 'bookings', visit({ salon_id: 5, service_id: service.id, staff_id: staff.id, date: inDays(6), start_time }))).data;
+      const mine = await make(anna, '10:00');
+      const other = await make(piotr, '15:00');
+      const move = (who, body) => who('PATCH', `bookings/${mine.id}`, body);
+      assert.equal((await move(anna, { date: inDays(6), start_time: '15:00' })).status, 409);
+      assert.equal((await move(anna, { date: inDays(-1), start_time: '10:00' })).status, 400);
+      assert.equal((await move(anna, { date: inDays(7) })).status, 400, 'sama data nie wystarcza');
+      assert.equal((await move(piotr, { date: inDays(7), start_time: '10:00' })).status, 404);
+
+      const free = async (who, id) => (await who('GET', `salons/5/availability?date=${inDays(6)}&staffId=${staff.id}&duration=${service.duration_min}&ignoreBooking=${id}`))
+        .data.slots.find((s) => s.time === '10:00').available;
+      assert.equal(await free(anna, mine.id), true, 'własna wizyta nie blokuje terminu');
+      assert.equal(await free(piotr, mine.id), false, 'cudza wizyta blokuje');
+
+      const moved = await move(anna, { date: inDays(6), start_time: '10:30' });
+      assert.equal(moved.status, 200, JSON.stringify(moved.data));
+      assert.equal(moved.data.start_time, '10:30');
+      for (const [who, id] of [[anna, mine.id], [piotr, other.id]]) await who('PATCH', `bookings/${id}`, { status: 'cancelled' });
+    });
+
+    it('wizyta dodana w panelu i wizyta właściciela jako klienta', async () => {
+      const { token } = await login('brow-bar-lashes-studio');
+      const owner = client('c'.repeat(32));
+      const data = visit({ salon_id: 5, service_id: salon.services[0].id, staff_id: 'any', date: inDays(8) });
+      assert.equal((await owner('POST', 'bookings', { ...data, manual: true }, token)).status, 201);
+      assert.equal((await owner('GET', 'bookings')).data.length, 0);
+      assert.equal((await owner('POST', 'bookings', data, token)).status, 201);
+      assert.equal((await owner('GET', 'bookings')).data.length, 1);
+      assert.equal((await piotr('POST', 'bookings', { ...data, start_time: '16:00', manual: true })).status, 201);
+      assert.ok((await piotr('GET', 'bookings')).data.some((b) => b.date === inDays(8)), 'klient nie ukryje wizyty flagą manual');
     });
 
     it('błędne rezerwacje są odrzucane', async () => {
@@ -127,6 +169,13 @@ for (const [name, start] of [['serwer', realServer], ['demo', demoServer]]) {
       assert.equal((await anna('POST', 'salons/1/services', service, token)).status, 403);
       const added = await anna('POST', 'salons/5/services', service, token);
       assert.equal(added.status, 201);
+      assert.equal((await anna('PUT', `services/${added.data.id}`, { ...service, price_pln: 60 }, token)).data.price_pln, 60);
+      assert.equal((await anna('POST', 'salons/5/services', { ...service, duration_min: 0 }, token)).status, 400);
+      const profile = { ...salon, name: 'Nowa nazwa' };
+      assert.equal((await anna('PUT', 'salons/5', profile, token)).data.name, 'Nowa nazwa');
+      assert.equal((await anna('PUT', 'salons/1', profile, token)).status, 403);
+      assert.equal((await anna('PUT', 'salons/5', { ...profile, image_url: 'javascript:alert(1)' }, token)).status, 400);
+      assert.equal((await anna('PUT', 'salons/5', { ...profile, open_hours: '20:00 - 08:00' }, token)).status, 400);
       assert.equal((await anna('DELETE', `services/${added.data.id}`, undefined, token)).status, 200);
       await anna('POST', 'auth/logout', undefined, token);
       assert.equal((await anna('GET', 'auth/me', undefined, token)).status, 401);
@@ -141,6 +190,8 @@ for (const [name, start] of [['serwer', realServer], ['demo', demoServer]]) {
       const made = await anna('POST', 'auth/register', form);
       assert.equal(made.status, 201);
       assert.equal((await anna('POST', 'auth/register', form)).status, 409);
+      const order = (await anna('GET', 'salons?sort=rating')).data;
+      assert.equal(order.at(-1).id, made.data.user.salon_id, 'salon bez opinii jest na końcu');
       const review = await anna('POST', `salons/${made.data.user.salon_id}/reviews`, { author_name: 'Jan', rating: 4, comment: 'Dobrze' });
       assert.equal(review.data.salon_rating, 4);
     });
