@@ -10,7 +10,6 @@
 
 ## Do poprawy
 
-- [ ] Testy API: rezerwacje, kolizje terminów, uprawnienia (teraz projekt nie ma testów)
 - [ ] Reset zapomnianego hasła
 - [ ] Automatyczna kopia bazy (teraz tylko ręczna)
 

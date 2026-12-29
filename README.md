@@ -1,6 +1,10 @@
 # Rezerwo
 
+[![Testy](https://github.com/kkamilll/MyBooksyClone/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/MyBooksyClone/actions/workflows/ci.yml)
+
 Aplikacja do rezerwacji wizyt w salonach beauty: wyszukiwarka i terminy dla klientów, kalendarz i cennik dla salonów.
+
+**[Demo na żywo](https://kkamilll.github.io/MyBooksyClone/)** - działa w przeglądarce, na fikcyjnych danych, bez zakładania konta.
 
 ![Wyszukiwarka salonów](docs/screenshot.jpg)
 
@@ -25,6 +29,8 @@ Konto demo salonu: `warsaw-gentlemens-barber@demo.local` / `demo1234`. Każdy sa
 | `npm run build` i `npm start` | Wersja produkcyjna na jednym porcie |
 | `npm run preview` | Build i start razem |
 | `npm run typecheck` | Kontrola typów |
+| `npm test` | Testy API na serwerze i w wersji demo |
+| `npm run build:demo` | Buduje demo do katalogu `dist-demo/` |
 | `npm run db:reset` | Usuwa bazę, przy starcie powstaje nowa |
 
 ## Konfiguracja
@@ -43,6 +49,7 @@ Skopiuj [`.env.example`](.env.example) do `.env`.
 
 | | Gdzie | Baza | Co trzeba zrobić |
 | --- | --- | --- | --- |
+| **Teraz** | GitHub Pages (demo) | SQLite w przeglądarce, fikcyjne dane | nic, publikuje się po każdym `git push` |
 | **Teraz** | Na komputerze | SQLite | `npm run dev` |
 | **Może być** | Własny serwer (VPS) | SQLite | Docker, domena i HTTPS (Caddy) |
 | **Może być** | Render, Railway, Fly.io | SQLite | podłączyć repozytorium i płatny trwały dysk |
@@ -62,12 +69,14 @@ Hasła haszowane scryptem, losowe sesje przechowywane jako skróty, limity prób
 
 ## Budowa
 
-React 19, TypeScript, Vite, Tailwind CSS 4, Express 5 i wbudowane w Node.js SQLite.
+React 19, TypeScript, Vite, Tailwind CSS 4, Express 5 i wbudowane w Node.js SQLite. Demo uruchamia ten sam kod serwera w przeglądarce dzięki [sql.js](https://github.com/sql-js/sql.js).
 
 ```
 server/    API, bezpieczeństwo, baza
 src/       interfejs
 scripts/   skrypty pomocnicze
+demo/      wersja działająca w przeglądarce (GitHub Pages)
+tests/     testy API
 ```
 
 ## Autor

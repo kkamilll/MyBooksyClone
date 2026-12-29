@@ -1,6 +1,6 @@
 # Hosting
 
-Aplikacja potrzebuje działającego serwera i trwałego dysku na bazę SQLite. Na GitHub Pages lub Netlify może stać tylko sama strona, a API i baza muszą działać gdzie indziej.
+Aplikacja potrzebuje działającego serwera i trwałego dysku na bazę SQLite. Na GitHub Pages lub Netlify może stać tylko sama strona, a API i baza muszą działać gdzie indziej. Wyjątkiem jest [demo](https://kkamilll.github.io/MyBooksyClone/) z fikcyjnymi danymi, które w całości działa w przeglądarce.
 
 ## Porównanie
 
