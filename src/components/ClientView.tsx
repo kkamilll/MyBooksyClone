@@ -161,7 +161,7 @@ export function ClientView({
                         </span>
                         <span className="flex items-center gap-1 font-medium text-slate-700">
                           <Clock className="h-3.5 w-3.5 text-[#6C47FF]" />
-                          {b.start_time} – {b.end_time}
+                          {b.start_time} - {b.end_time}
                         </span>
                         <span className="flex items-center gap-1">
                           <User className="h-3.5 w-3.5 text-slate-400" />
@@ -235,7 +235,7 @@ export function ClientView({
                 Znajdź najlepszy salon <span className="text-[#A894FF]">w Twoim mieście</span>
               </h1>
               <p className="mt-3 text-sm sm:text-base text-slate-300">
-                Barber, fryzjer, manicure, SPA i kosmetologia — sprawdzaj wolne terminy na żywo i umawiaj wizyty w 30 sekund.
+                Barber, fryzjer, manicure, SPA i kosmetologia - sprawdzaj wolne terminy na żywo i umawiaj wizyty w 30 sekund.
               </p>
             </div>
 

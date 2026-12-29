@@ -2,6 +2,8 @@
 
 Aplikacja do rezerwacji wizyt w salonach beauty: wyszukiwarka i terminy dla klientów, kalendarz i cennik dla salonów.
 
+![Wyszukiwarka salonów](docs/screenshot.jpg)
+
 ## Funkcje
 
 - **Klienci:** wyszukiwarka salonów, rezerwacja z kontrolą dostępności, przekładanie i odwoływanie, ulubione, opinie; bez zakładania konta

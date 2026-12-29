@@ -452,7 +452,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                 >
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-slate-900">
-                      Nowa wizyta ręczna — {formatDatePl(calendarDate)}
+                      Nowa wizyta ręczna - {formatDatePl(calendarDate)}
                     </h4>
                     <button
                       type="button"
@@ -540,7 +540,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                       <div className="p-4 space-y-2.5 min-h-[200px]">
                         {stBookings.length === 0 ? (
                           <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                            Wolny dzień — brak rezerwacji
+                            Wolny dzień - brak rezerwacji
                           </div>
                         ) : (
                           stBookings.map((b) => (
@@ -554,7 +554,7 @@ export function BusinessPanel({ user, onLogout, onDataChanged, onError, onNotify
                             >
                               <div className="flex items-center justify-between font-bold text-slate-900">
                                 <span>
-                                  {b.start_time} – {b.end_time}
+                                  {b.start_time} - {b.end_time}
                                 </span>
                                 <span>{b.total_price} zł</span>
                               </div>

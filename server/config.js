@@ -20,7 +20,7 @@ if (fs.existsSync(envFile)) {
 
 const env = process.env;
 
-// Booking slots are computed in local time — default to the salons' timezone.
+// Booking slots are computed in local time - default to the salons' timezone.
 if (!env.TZ) env.TZ = 'Europe/Warsaw';
 
 export const config = {

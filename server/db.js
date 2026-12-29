@@ -580,7 +580,7 @@ function seedDemoAccounts() {
     .all();
   const insert = db.prepare('INSERT OR IGNORE INTO salon_users (salon_id, name, email, password_hash) VALUES (?, ?, ?, ?)');
   for (const s of salons) {
-    insert.run(s.id, `Właściciel — ${s.name}`, demoEmailFor(s.slug), hashPassword(DEMO_PASSWORD));
+    insert.run(s.id, `Właściciel - ${s.name}`, demoEmailFor(s.slug), hashPassword(DEMO_PASSWORD));
   }
 }
 

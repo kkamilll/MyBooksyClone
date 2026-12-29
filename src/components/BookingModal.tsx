@@ -218,7 +218,7 @@ export function BookingModal({
                   >
                     {salon.services.map((srv) => (
                       <option key={srv.id} value={srv.id}>
-                        {srv.name} — {srv.price_pln} zł ({formatDuration(srv.duration_min)})
+                        {srv.name} - {srv.price_pln} zł ({formatDuration(srv.duration_min)})
                       </option>
                     ))}
                   </select>

@@ -266,7 +266,7 @@ export default function App() {
       </main>
 
       <footer className="mt-12 border-t border-slate-200/80 bg-white py-6 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} {APP_NAME} — {APP_TAGLINE}
+        © {new Date().getFullYear()} {APP_NAME} - {APP_TAGLINE}
       </footer>
 
       {bookingModalState && (

@@ -296,7 +296,7 @@ app.post('/api/auth/register', authLimiter, (req, res) => {
           district || city,
           address,
           phone,
-          description || `${salonName} — zapraszamy do rezerwacji online.`,
+          description || `${salonName} - zapraszamy do rezerwacji online.`,
           DEFAULT_SALON_IMAGE,
           openHours
         ).lastInsertRowid
@@ -668,7 +668,7 @@ app.post('/api/bookings', writeLimiter, (req, res) => {
 });
 
 /**
- * PATCH /api/bookings/:id — change status or reschedule.
+ * PATCH /api/bookings/:id - change status or reschedule.
  * Owners can do anything for their salon; clients can only cancel / reschedule their own confirmed visits.
  */
 app.patch('/api/bookings/:id', (req, res) => {
@@ -841,7 +841,7 @@ app.delete('/api/staff/:id', requireAuth, (req, res) => {
     .prepare(`SELECT COUNT(*) AS c FROM bookings WHERE staff_id = ? AND status = 'confirmed' AND date >= ?`)
     .get(id, getTodayStr()).c;
   if (upcoming > 0) {
-    fail(409, `Pracownik ma ${upcoming} zaplanowanych wizyt — najpierw je odwołaj lub zakończ.`);
+    fail(409, `Pracownik ma ${upcoming} zaplanowanych wizyt - najpierw je odwołaj lub zakończ.`);
   }
 
   db.prepare('UPDATE staff SET archived = 1 WHERE id = ?').run(id);
@@ -905,7 +905,7 @@ if (fs.existsSync(path.join(config.distDir, 'index.html'))) {
     res.sendFile(path.join(config.distDir, 'index.html'));
   });
 } else if (config.isProduction) {
-  console.warn('Brak katalogu dist/ — uruchom "npm run build", aby serwować frontend.');
+  console.warn('Brak katalogu dist/ - uruchom "npm run build", aby serwować frontend.');
 }
 
 app.use((err, _req, res, _next) => {
