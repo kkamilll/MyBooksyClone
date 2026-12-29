@@ -2,6 +2,17 @@
 
 Aplikacja potrzebuje działającego serwera i trwałego dysku na bazę SQLite. Na GitHub Pages lub Netlify może stać tylko sama strona, a API i baza muszą działać gdzie indziej.
 
+## Porównanie
+
+| | Na komputerze (teraz) | Własny serwer (VPS) | Render, Railway, Fly.io | Później: kilka serwerów |
+| --- | --- | --- | --- | --- |
+| Baza | SQLite | SQLite | SQLite na płatnym trwałym dysku | PostgreSQL, np. Neon lub Supabase |
+| Gdzie są dane | `server/data/booksy.db` | wolumen `booksy-data` albo ścieżka w `DB_PATH` | dysk podłączony do usługi | w usłudze bazodanowej |
+| HTTPS | niepotrzebny | Caddy | jest | jest |
+| Zmiany w kodzie | nie | nie | nie | tak: `server/db.js` i zapytania w `server/index.js` |
+
+SQLite to jeden plik obsługiwany przez samą aplikację, więc nie trzeba instalować ani opłacać serwera bazy. Wystarcza, dopóki aplikacja działa w jednej kopii.
+
 ## Opcja A: VPS z Dockerem (zalecana)
 
 ```bash

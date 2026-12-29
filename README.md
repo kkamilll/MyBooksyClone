@@ -39,7 +39,14 @@ Skopiuj [`.env.example`](.env.example) do `.env`.
 
 ## Hosting
 
-Potrzebny jest serwer z Node.js lub Dockerem i trwałym dyskiem na bazę.
+| | Gdzie | Baza | Co trzeba zrobić |
+| --- | --- | --- | --- |
+| **Teraz** | Na komputerze | SQLite | `npm run dev` |
+| **Może być** | Własny serwer (VPS) | SQLite | Docker, domena i HTTPS (Caddy) |
+| **Może być** | Render, Railway, Fly.io | SQLite | podłączyć repozytorium i płatny trwały dysk |
+| **Później** | Kilka serwerów | PostgreSQL, np. Neon lub Supabase | zmiany w kodzie zapytań do bazy |
+
+Uruchomienie na serwerze:
 
 ```bash
 docker compose up -d --build    # port 3001, baza w wolumenie booksy-data
